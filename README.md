@@ -17,6 +17,8 @@
 * **Ranks & End-Game Rewards:** Reach high ranks or complete the journey to unlock a special reward at the end.
 * **Map Export for Future Sequel:** Save your explored maps to carry them over into a planned sequel, where you will be able to colonize the island of your choice.
 
+> 💡 **Pro Tip:** Travel over land as much as possible to conserve your food supplies!
+
 ### ⚠️ Work in Progress (Known Issues)
 
 This game is still under active development. All planned end-game features are not yet implemented, and a few minor bugs may still occur.
@@ -34,6 +36,8 @@ This game is still under active development. All planned end-game features are n
 * **Survie de l'expédition :** Gérez vos vivres et vos déplacements pour éviter que votre équipage ne meure de faim ou ne se fasse décimer par les autochtones.
 * **Grades et récompense finale :** Atteignez un certain grade ou terminez l'aventure pour débloquer un petit cadeau à la fin.
 * **Sauvegarde des cartes pour la suite :** Le jeu permet de sauvegarder vos cartes explorées en vue d'une future suite, dans laquelle vous pourrez coloniser l'île de votre choix.
+
+> 💡 **Petit conseil :** Déplacez-vous au maximum par voie terrestre pour économiser vos vivres !
 
 ### ⚠️ Jeu en cours de développement (Bugs connus)
 
