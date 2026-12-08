@@ -1,3 +1,5 @@
+[![Play Online](https://shields.io🎪_Play_Online-Launch_Game-2ea44f?style=for-the-badge)](https://sapulpater.github.io/Terra-Incognita_Odyssey/)
+
 # 🧭 Terra Incognita Odyssey
 
 🇫🇷 *Vous parlez français ? [Cliquez ici pour lire la présentation en français en bas de page](#-version-française).*
