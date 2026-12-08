@@ -1,0 +1,2226 @@
+<!doctype html>
+<!-- RENOMMEZ CE FICHIER EN .html POUR JOUER -->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Terra Incognita: 16-bit Odyssey</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #050505;
+        overflow: hidden;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: "Courier New", Courier, monospace;
+        color: #fff;
+        touch-action: none;
+      }
+      #game-container {
+        position: relative;
+        box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+        border: 4px solid #8b4513; /* Bordure style bois/carte */
+        max-width: 100%;
+        max-height: 100%;
+      }
+      canvas {
+        image-rendering: pixelated;
+        background: #000;
+        display: block;
+        max-width: 100%;
+      }
+      #ui-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .hud-panel {
+        background: rgba(56, 40, 26, 0.9);
+        border: 2px solid #c2a672;
+        padding: 8px;
+        margin: 10px;
+        font-size: 14px;
+        color: #fceabb;
+        text-shadow: 1px 1px 0 #000;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #log {
+        text-align: center;
+        font-weight: bold;
+        color: #ffcc00;
+        margin-bottom: 60px; /* Espace pour les contrôles mobile */
+        text-shadow: 2px 2px 0 #000;
+        font-size: 16px;
+        height: 24px;
+        background: rgba(0, 0, 0, 0.5);
+        padding: 4px;
+      }
+      #controls-hint {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        font-size: 12px;
+        opacity: 0.7;
+        text-align: right;
+        display: none; /* Caché sur mobile par défaut */
+      }
+      @media (min-width: 800px) {
+        #controls-hint {
+          display: block;
+        }
+      }
+
+      /* Contrôles Mobile */
+      #mobile-controls {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        pointer-events: auto;
+        opacity: 0.8;
+      }
+      .control-row {
+        display: flex;
+        gap: 10px;
+        margin: 5px 0;
+      }
+      .btn {
+        width: 50px;
+        height: 50px;
+        background: rgba(255, 255, 255, 0.2);
+        border: 2px solid #fff;
+        border-radius: 8px;
+        color: white;
+        font-size: 24px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        user-select: none;
+        cursor: pointer;
+      }
+      .btn:active {
+        background: rgba(255, 255, 255, 0.5);
+      }
+
+      /* Écrans de fin / Leaderboard */
+      #overlay-screen {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.9);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: auto;
+        z-index: 100;
+      }
+      #overlay-content {
+        text-align: center;
+        color: #fff;
+        max-width: 80%;
+      }
+      input {
+        padding: 5px;
+        font-family: inherit;
+        font-size: 16px;
+      }
+      button.action-btn {
+        margin-top: 10px;
+        padding: 10px 20px;
+        background: #8b4513;
+        color: white;
+        border: 2px solid #c2a672;
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      /* Animations d'alerte */
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      .blink-warning {
+        color: #ffcc00 !important;
+        animation: blink 2s infinite;
+      }
+      .blink-danger {
+        color: #ff0000 !important;
+        animation: blink 1s infinite;
+      }
+      .hud-warning {
+        color: #ffcc00 !important;
+      }
+      .hud-danger {
+        color: #ff0000 !important;
+        animation: blink 1s infinite;
+      }
+      #alerts {
+        text-align: center;
+        font-weight: bold;
+        text-shadow: 2px 2px 0 #000;
+        font-size: 16px;
+        height: 24px;
+        margin-bottom: 5px;
+      }
+      /* Galerie des cartes souvenirs */
+      #map-gallery {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin: 15px 0;
+        max-height: 150px;
+        overflow-y: auto;
+      }
+      .map-thumb {
+        border: 2px solid #c2a672;
+        cursor: pointer;
+        background: #e6d6a9;
+        transition: transform 0.1s;
+      }
+      .map-thumb:hover {
+        border-color: #fff;
+        transform: scale(1.05);
+      }
+      /* Minimap */
+      #minimap {
+        position: absolute;
+        top: 100px;
+        right: 10px;
+        border: 2px solid #5c4033;
+        background-color: #e6d6a9;
+        box-shadow: 0 0 5px #000;
+        z-index: 50;
+      }
+    </style>
+    <!-- Librairie JSZip pour créer l'archive ZIP des cartes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  </head>
+  <body>
+    <div id="game-container">
+      <canvas id="gameCanvas"></canvas>
+      <div id="ui-layer">
+        <div class="hud-panel">
+          <div style="display: flex; align-items: center">
+            <span>NIV: <span id="level">1</span>/10</span>
+            <div
+              id="rank-display"
+              style="display: flex; align-items: center; margin-left: 10px"
+            >
+              <img
+                id="rank-img"
+                src=""
+                style="
+                  width: 24px;
+                  height: 24px;
+                  margin-right: 5px;
+                  image-rendering: pixelated;
+                "
+              />
+              <span id="rank-text" style="font-size: 12px; color: #aaf"></span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center">
+            <span id="exp-display">EXP: <span id="exploration">0</span>%</span>
+            <img
+              id="map-img"
+              src=""
+              style="
+                width: 24px;
+                height: 24px;
+                margin-left: 5px;
+                image-rendering: pixelated;
+              "
+            />
+          </div>
+          <div style="display: flex; align-items: center">
+            <span>OR: <span id="gold">0</span></span>
+            <img
+              id="gold-img"
+              src=""
+              style="
+                width: 24px;
+                height: 24px;
+                margin-left: 5px;
+                image-rendering: pixelated;
+              "
+            />
+          </div>
+          <div style="display: flex; align-items: center">
+            <span>VIVRES: <span id="supplies">100</span></span>
+            <img
+              id="supplies-img"
+              src=""
+              style="
+                width: 24px;
+                height: 24px;
+                margin-left: 5px;
+                image-rendering: pixelated;
+              "
+            />
+          </div>
+          <!-- DEBUG MENU (A SUPPRIMER) -->
+          <select
+            id="debug-menu"
+            onchange="handleDebug(this)"
+            style="
+              pointer-events: auto;
+              margin-left: 10px;
+              background: #38281a;
+              color: #fceabb;
+              border: 1px solid #c2a672;
+              font-family: inherit;
+              font-size: 10px;
+            "
+          >
+            <option value="">-- DEBUG --</option>
+            <optgroup label="Warp Niveau">
+              <option value="lvl_1">Niveau 1</option>
+              <option value="lvl_2">Niveau 2</option>
+              <option value="lvl_3">Niveau 3</option>
+              <option value="lvl_4">Niveau 4</option>
+              <option value="lvl_5">Niveau 5</option>
+              <option value="lvl_6">Niveau 6</option>
+              <option value="lvl_7">Niveau 7</option>
+              <option value="lvl_8">Niveau 8</option>
+              <option value="lvl_9">Niveau 9</option>
+              <option value="lvl_10">Niveau 10</option>
+            </optgroup>
+            <optgroup label="Vivres">
+              <option value="supplies_100">Vivres = 100</option>
+              <option value="supplies_500">Vivres = 500</option>
+              <option value="supplies_1000">Vivres = 1000</option>
+            </optgroup>
+            <optgroup label="Santé">
+              <option value="hp_full">Santé Pleine</option>
+              <option value="hp_1">Santé = 1</option>
+              <option value="maxhp_3">Max HP = 3</option>
+              <option value="maxhp_5">Max HP = 5</option>
+              <option value="maxhp_10">Max HP = 10</option>
+            </optgroup>
+            <optgroup label="Fin">
+              <option value="die">Mourir</option>
+              <option value="win">Gagner (Royal Marines)</option>
+            </optgroup>
+            <optgroup label="Triche">
+              <option value="toggle_map">Révéler/Cacher Carte</option>
+              <option value="toggle_god">Mode Invincible (ON/OFF)</option>
+            </optgroup>
+          </select>
+          <!-- FIN DEBUG MENU -->
+        </div>
+        <div
+          style="
+            margin-top: auto;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-bottom: 60px;
+          "
+        >
+          <div id="log" style="margin-bottom: 0">
+            Bienvenue, Commandant. Trouvez une terre !
+          </div>
+          <div id="alerts"></div>
+        </div>
+
+        <div id="mobile-controls">
+          <div class="control-row">
+            <div class="btn" id="btn-ul">◤</div>
+            <div class="btn" id="btn-up">▲</div>
+            <div class="btn" id="btn-ur">◥</div>
+          </div>
+          <div class="control-row">
+            <div class="btn" id="btn-left">◀</div>
+            <div class="btn" id="btn-wait" style="font-size: 12px">ATT</div>
+            <div class="btn" id="btn-right">▶</div>
+          </div>
+          <div class="control-row">
+            <div class="btn" id="btn-dl">◣</div>
+            <div class="btn" id="btn-down">▼</div>
+            <div class="btn" id="btn-dr">◢</div>
+          </div>
+        </div>
+        <canvas id="minimap"></canvas>
+      </div>
+
+      <div id="controls-hint">
+        Flèches / ZQSD : Bouger<br />
+        Espace : Passer le tour
+      </div>
+
+      <div id="overlay-screen">
+        <div id="overlay-content">
+          <h1 id="overlay-title">TITRE</h1>
+          <div id="overlay-body">...</div>
+          <div id="input-area" style="display: none">
+            <input
+              type="text"
+              id="player-name"
+              placeholder="Votre Pseudo"
+              maxlength="10"
+              onkeydown="if (event.key === 'Enter') submitScore();"
+            />
+            <button class="action-btn" onclick="submitScore()">
+              Enregistrer
+            </button>
+          </div>
+          <button class="action-btn" id="restart-btn" onclick="restartGame()">
+            Rejouer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const minimapCanvas = document.getElementById("minimap");
+      const minimapCtx = minimapCanvas.getContext("2d");
+
+      // Configuration 16-bits
+      const TILE_SIZE = 32;
+      const VIEW_WIDTH = 20; // Tuiles visibles en largeur
+      const VIEW_HEIGHT = 15; // Tuiles visibles en hauteur
+      const SCALE = 2.0; // Zoom pour écrans modernes
+
+      canvas.width = VIEW_WIDTH * TILE_SIZE * SCALE;
+      canvas.height = VIEW_HEIGHT * TILE_SIZE * SCALE;
+      ctx.scale(SCALE, SCALE);
+      ctx.imageSmoothingEnabled = false;
+
+      // --- SYSTÈME DE SPRITES ---
+      const spriteSheet = new Image();
+      spriteSheet.src = "TERRA INCOGNITA.png";
+      spriteSheet.onload = () => {
+        initUiIcons();
+        draw();
+      };
+
+      // --- SYSTÈME DE SPRAY (Brouillard "Bombe de peinture") ---
+      const spraySprites = { black: {}, fog: {} };
+
+      function initSpraySprites() {
+        const sides = ["left", "right", "top", "bottom", "center"];
+        const configs = [
+          { key: "black", color: "#000000" },
+          { key: "fog", color: "rgba(0,0,0,0.6)" },
+        ];
+
+        configs.forEach((cfg) => {
+          sides.forEach((side) => {
+            spraySprites[cfg.key][side] = [];
+            for (let v = 0; v < 4; v++) {
+              // 4 variantes pour éviter la répétition
+              const cvs = document.createElement("canvas");
+              cvs.width = TILE_SIZE;
+              cvs.height = TILE_SIZE;
+              const ctxS = cvs.getContext("2d");
+              ctxS.fillStyle = cfg.color;
+
+              if (side === "center") {
+                // Spray ovale et diffus (pour les dégâts)
+                let cx = TILE_SIZE / 2;
+                let cy = TILE_SIZE / 2;
+                let rx = TILE_SIZE / 2 - 6; // Plus étroit en largeur
+                let ry = TILE_SIZE / 2 - 2; // Plus haut en hauteur
+
+                for (let y = 0; y < TILE_SIZE; y++) {
+                  for (let x = 0; x < TILE_SIZE; x++) {
+                    let dx = x - cx;
+                    let dy = y - cy;
+                    let dist = Math.sqrt(
+                      (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry),
+                    );
+                    // Densité décroissante vers l'extérieur
+                    if (dist <= 1 && Math.random() < 0.6 * (1 - dist)) {
+                      ctxS.fillRect(x, y, 1, 1);
+                    }
+                  }
+                }
+              } else {
+                for (let i = 0; i < TILE_SIZE; i++) {
+                  for (let d = 0; d < 6; d++) {
+                    // Profondeur de 6px
+                    // Densité décroissante (100% au bord -> 0% à 6px)
+                    if (Math.random() < 1 - d / 6) {
+                      let x, y;
+                      if (side === "left") {
+                        x = d;
+                        y = i;
+                      } else if (side === "right") {
+                        x = TILE_SIZE - 1 - d;
+                        y = i;
+                      } else if (side === "top") {
+                        x = i;
+                        y = d;
+                      } else if (side === "bottom") {
+                        x = i;
+                        y = TILE_SIZE - 1 - d;
+                      }
+                      ctxS.fillRect(x, y, 1, 1);
+                    }
+                  }
+                }
+              }
+              spraySprites[cfg.key][side].push(cvs);
+            }
+          });
+        });
+      }
+
+      // --- SYSTÈME DE GRADES ---
+      const RANKS = [
+        "Cabin Boy",
+        "Sailor",
+        "Ship's Carpenter",
+        "Cook",
+        "Midshipman",
+        "Purser",
+        "Lieutenant",
+        "Captain",
+        "Vice Admiral",
+        "Admiral",
+        "Royal Marines Captain",
+      ];
+      const rankImages = [];
+      let goldIcon, suppliesIcon;
+      const mapIcons = [];
+
+      function initUiIcons() {
+        // Ranks
+        for (let i = 0; i < RANKS.length; i++) {
+          const c = document.createElement("canvas");
+          c.width = 32;
+          c.height = 32;
+          const cx = c.getContext("2d");
+          let row = 2;
+          let col = i; // Ligne 3 (index 2)
+          if (i >= 8) {
+            row = 3;
+            col = i - 8;
+          } // Ligne 4 (index 3)
+          cx.drawImage(spriteSheet, col * 32, row * 32, 32, 32, 0, 0, 32, 32);
+          rankImages.push(c.toDataURL());
+        }
+
+        // Gold icon (Row 4, Col 0)
+        const cGold = document.createElement("canvas");
+        cGold.width = 32;
+        cGold.height = 32;
+        const cxGold = cGold.getContext("2d");
+        cxGold.drawImage(spriteSheet, 0 * 32, 4 * 32, 32, 32, 0, 0, 32, 32);
+        goldIcon = cGold.toDataURL();
+        document.getElementById("gold-img").src = goldIcon;
+
+        // Supplies icon (Row 4, Col 1)
+        const cSupplies = document.createElement("canvas");
+        cSupplies.width = 32;
+        cSupplies.height = 32;
+        const cxSupplies = cSupplies.getContext("2d");
+        cxSupplies.drawImage(spriteSheet, 1 * 32, 4 * 32, 32, 32, 0, 0, 32, 32);
+        suppliesIcon = cSupplies.toDataURL();
+        document.getElementById("supplies-img").src = suppliesIcon;
+
+        // Map icons (Row 5, Cols 0-4)
+        for (let i = 0; i < 5; i++) {
+          const cMap = document.createElement("canvas");
+          cMap.width = 32;
+          cMap.height = 32;
+          const cxMap = cMap.getContext("2d");
+          cxMap.drawImage(spriteSheet, i * 32, 5 * 32, 32, 32, 0, 0, 32, 32);
+          mapIcons.push(cMap.toDataURL());
+        }
+
+        updateUI();
+      }
+
+      // Fonction de dessin optimisée utilisant la planche
+      function drawSpriteFromSheet(ctx, tileIndex, x, y, isUnit = false) {
+        let sx = (tileIndex % 8) * 32;
+        let sy = isUnit ? 32 : 0; // Ligne 2 pour les unités
+        ctx.drawImage(spriteSheet, sx, sy, 32, 32, x, y, 32, 32);
+      }
+
+      // --- SYSTÈME AUDIO ---
+      const SOUNDS = {
+        sail: "Sound/Sail.wav",
+        lose: "Sound/lose.wav",
+        indian_attack: "Sound/indian_attaque.wav",
+        indian_food: "Sound/indian_food.wav",
+        native_hostile: "Sound/native_hostil.wav",
+        landing: "Sound/Landing_army.wav",
+        gold: "Sound/gold_coins.wav",
+        europe_attack: "Sound/europe_attack.wav",
+        level_up: "Sound/niveau.wav",
+      };
+
+      // Sons prioritaires qui se superposent et durent max 5s
+      const PRIORITY_SOUNDS = [
+        "indian_attack",
+        "europe_attack",
+        "native_hostile",
+        "gold",
+        "indian_food",
+      ];
+
+      let activeSounds = [];
+      let firstShipMove = true;
+      let audioInitialized = false;
+
+      function playSound(key) {
+        const src = SOUNDS[key];
+        if (!src) return;
+
+        // Règle Spéciale : Level Up coupe tout
+        if (key === "level_up") {
+          activeSounds.forEach((s) => {
+            try {
+              s.audio.pause();
+            } catch (e) {}
+          });
+          activeSounds = [];
+        }
+
+        const isPriority = PRIORITY_SOUNDS.includes(key);
+
+        // 1. Les sons standard s'arrêtent dès qu'un autre son se joue
+        for (let i = activeSounds.length - 1; i >= 0; i--) {
+          if (!activeSounds[i].isPriority) {
+            try {
+              activeSounds[i].audio.pause();
+            } catch (e) {}
+            activeSounds.splice(i, 1);
+          }
+        }
+
+        // 2. Limite globale à 2 sons (les plus anciens disparaissent)
+        while (activeSounds.length >= 2) {
+          const oldest = activeSounds.shift();
+          try {
+            oldest.audio.pause();
+          } catch (e) {}
+        }
+
+        // 3. Création et lecture
+        const audio = new Audio(src);
+        const soundEntry = { audio: audio, isPriority: isPriority };
+        activeSounds.push(soundEntry);
+
+        audio.play().catch((e) => {
+          const idx = activeSounds.indexOf(soundEntry);
+          if (idx > -1) activeSounds.splice(idx, 1);
+        });
+
+        audio.onended = () => {
+          const idx = activeSounds.indexOf(soundEntry);
+          if (idx > -1) activeSounds.splice(idx, 1);
+        };
+
+        // Règle des 5 secondes pour les sons prioritaires
+        if (isPriority) {
+          setTimeout(() => {
+            const idx = activeSounds.indexOf(soundEntry);
+            if (idx > -1) {
+              try {
+                audio.pause();
+              } catch (e) {}
+              activeSounds.splice(idx, 1);
+            }
+          }, 5000);
+        }
+      }
+
+      function initAudio() {
+        if (audioInitialized) return;
+        // Crée un contexte audio vide et le "débloque"
+        // C'est une astuce pour que le navigateur autorise les sons futurs
+        const dummyAudio = new Audio();
+        dummyAudio.play().catch((e) => {});
+        audioInitialized = true;
+      }
+
+      // --- MOTEUR DE JEU ---
+
+      let MAP_W = 64;
+      let MAP_H = 64;
+      const MAX_LEVELS = 10;
+
+      const TILES = {
+        WATER: 0,
+        SAND: 1,
+        GRASS: 2,
+        FOREST: 3,
+        COCONUT_SAND: 4,
+        MOUNTAIN: 5,
+        VILLAGE: 6,
+        RUIN: 7,
+      };
+
+      let map = [];
+      let villages = [];
+      let natives = [];
+      let player = {
+        x: 10,
+        y: 10,
+        type: "ship",
+        supplies: 100,
+        gold: 0,
+        level: 1,
+        hp: 4,
+        maxHp: 4,
+        offsetX: 0,
+        offsetY: 0,
+        isTakingDamage: false,
+      };
+      let gameActive = true;
+      let isAnimating = false;
+      let stopAutoMove = false;
+      let currentRankIndex = 0;
+      let levelTransitioning = false;
+      let isVulnerableTrap = false;
+      let totalLandTiles = 0;
+      let exploredLandTiles = 0;
+      let totalBeachTiles = 0;
+      let exploredBeachTiles = 0;
+      let exploredMaps = []; // Stocke les cartes souvenirs
+
+      // DEBUG FLAGS
+      let debugRevealMap = false;
+      let debugGodMode = false;
+
+      const VILLAGE_NAMES_RAW =
+        "Marien;Magua;Maguana;Jaragua;Higuey;Agueybana;Guacanagaric;Caonabo;Anacaona;Cotubanama;Hatuey;Enriquillo;Guarionex;Urayoan;Jumacao;Arasibo;Hayuya;Orocobix;Abey;Amanex;Ameyro;Alonso;Guanahani;Cubanacan;Bayamo;Baracoa;Camaguey;Havana;Batabano;Abeyno;Otoao;Boriken;Quisqueya;Ayiti;Xaymaca;Yamaye;Lucayo;Inagua;Baneque;Cibao;Yaque;Ozama;Haina;Macorix;Ciguayo;Guanahatabey;Yucayeque;Bohio;Caney;Areito;Cacique;Nitaino;Nabori;Behike;Cemi;Opia;Ana;Caona;Choreto;Dujo;Ector;Aji;Anana;Aracoel;Arepa;Areyto;Atabey;Batey;Bejuco;Bibi;Borikua;Cabuya;Caoba;Carey;Caribe;Heketi;Yamoca;Canocum;Bibiti;Iro;Inaru;Aon;Guey;Karaya;Ni;Ajicu;Auyama;Batata;Guayaba;Hamaca;Huracan;Iguana;Macana;Maiz;Manati;Manglar;Sabana;Tabaco;Anacacuya;Cacibajagua;Deminan;Itiba;Cahubaba;Yara;Yuma;Yabisi;Yarac;Yaruma;Yaribo;Yaragua;Yaraco;Yarama;Yarani;Yaruba;Yaruco;Yaruna;Yarima;Yarona;Yabucoa;Caguas;Mayaguez;Utuado;Luquillo;Vieques;Bieke;Yuquiyu;Caguax;Yaguez;Jayuya;Cayeco;Macao;Majagua;Coabey;Guaybana;Cacimar;Aramana;Aymamon;Guacabo;Mabo;Yuisa;Canovana;Aibonito;Tanama;Moka;Morovis;Cayey;Naguabo;Mayari;Guayama;Yauco;Loquillo;Coxiguex;Mabrika;Itu;Ituno;Hahom;Watiaono;Siba;Bukia;Arabuko;Anakawita;Anamu;Ara;Axi;Babiney;Barbecue;Canoe;Hammock;Tobacco;Hurricane;Guava;Cay;Mani;Maguey;Mucaro;Nigua;Querequeque;Tiburon;Tuna;Zemis;Maboya;Boyez;Amais;Ichie;Icherie;Aricae;Isubu;Acou;Touri;Huera;Ari;Mabpwika;Ni;Lamaha;Tina;Ita;Bia;Aitina;Irufu;Ka;Yamatetina;Barakua;Bataca;Calibishie;Layou;Coulibistrie;Toucarie;Fou;Gli;Si;Zeb;Rou;Lokono;Warao;Yanomami;Kayapo;Ticuna;Munduruku;Ashaninka;Shipibo;Yagua;Bora;Huitoto;Desana;Tukano;Barasana;Piraha;Matses;Awa;Kaapor;Guarani;Arawete;Guajajara;Aikana;Kwaza;Paresi;Tumbalala;Amoreua;Enepa;Kubeo;Piaroa;Wotjuja;Chimila;Guanaca;Macaguaje;Yuri;Achuar;Aguano;Aguaruna;Amanaye;Anambe;Bororo;Jivaro;Kraho;Oro;Win;Tenetehara;Yaruro;Pemon;Kapon;Wapisiana;Wai;Baniva;Akawaio;Arecuna;Macusi;Warrau;Mapoyo;Yanomamo;Tacano;Tsohom;Djapa;Eastern;Tukanoan;Chuncho;Ge;Guajajara;Amore;Krahokanela;Paiaku;Jenipapo;Tenharim;Yanoman;Kalabaca;Chiricoa;Guanano;Macahuan;Piratapuyo;Amorua;Gayon;Kuiva;Pigmeo;Tunebo;Anace;Anambe;Barasana;Desana;Kubeo;Piaroa;Tukano;Wotjuja;Yagua;Bora;Huitoto;Shipibo;Ashaninka;Munduruku;Ticuna;Kayapo;Yanomami;Warao;Lokono;Guarani;Kaapor;Awa;Matses;Piraha;Barasana;Desana;Tukano;Arawak;Achagua;Baniva;Curripaco;Guarequena;Piapoco;Resigaro;Tariano;Yucuna;Guajiro;Garifuna;Amuesha;Machiguenga;Mehinaku;Nomachiguenga;Paresi;Piro;Waura;Yawalpiti;SiWai;NiLamaha;ItaBia;AitinaKalinago;IrufuTina;KaYamatetina;MabpwikaTina;IchieIcherie;AricaeIsubu;AcouTouri;HueraAri;YarimaYarona;YariboYaragua;YaracoYarama;YaraniYaruba;YarucoYaruna;YarimaYarona;AnaCaona;ChoretoDujo;EctorAji;AnanaAracoel;ArepaAreyto;AtabeyBatey;BejucoBibi;BorikuaCabuya;CaobaCarey;CaribeHeketi;YamocaCanocum;BibitiIro;InaruAon;GueyKaraya;NiAjicu;AuyamaBatata;GuayabaHamaca;HuracanIguana;MacanaMaiz;ManatiManglar;SabanaTabaco";
+      const VILLAGE_NAMES = VILLAGE_NAMES_RAW.split(";").filter(
+        (n) => n.trim() !== "",
+      );
+      let availableNames = [];
+
+      function initVillageNames() {
+        availableNames = [...VILLAGE_NAMES];
+        // Mélanger les noms
+        for (let i = availableNames.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [availableNames[i], availableNames[j]] = [
+            availableNames[j],
+            availableNames[i],
+          ];
+        }
+      }
+
+      function getLevelConfig(level) {
+        if (level === 1) return { w: 32, h: 32, pct: 75 };
+        if (level === 2) return { w: 32, h: 32, pct: 85 };
+        if (level === 3) return { w: 48, h: 48, pct: 75 };
+        if (level === 4) return { w: 48, h: 48, pct: 85 };
+        if (level === 5) return { w: 48, h: 48, pct: 95 };
+        if (level === 6) return { w: 64, h: 64, pct: 75 };
+        if (level === 7) return { w: 64, h: 64, pct: 85 };
+        if (level === 8) return { w: 64, h: 64, pct: 95 };
+        if (level === 9) return { w: 96, h: 96, pct: 75 };
+        if (level === 10) return { w: 96, h: 96, pct: 100 };
+        return { w: 64, h: 64, pct: 95 };
+      }
+
+      // Génération de la carte (Algorithme simple d'îles)
+      function generateMap() {
+        const config = getLevelConfig(player.level);
+        MAP_W = config.w;
+        MAP_H = config.h;
+
+        map = [];
+        villages = [];
+        natives = [];
+        totalLandTiles = 0;
+        exploredLandTiles = 0;
+        totalBeachTiles = 0;
+        exploredBeachTiles = 0;
+        firstShipMove = true;
+
+        if (player.level === 1) {
+          initVillageNames();
+        }
+
+        // 1. Remplir d'eau
+        for (let y = 0; y < MAP_H; y++) {
+          let row = [];
+          for (let x = 0; x < MAP_W; x++) {
+            row.push({
+              type: TILES.WATER,
+              seen: false,
+              visible: false,
+            });
+          }
+          map.push(row);
+        }
+
+        // 2. Créer des continents (Cercles aléatoires)
+        let islandCount = Math.floor((MAP_W * MAP_H) / 130);
+        for (let i = 0; i < islandCount; i++) {
+          let cx = Math.floor(Math.random() * MAP_W);
+          let cy = Math.floor(Math.random() * MAP_H);
+          let radius = 2 + Math.random() * 5;
+          if (player.level === 10) {
+            radius = 5 + Math.random() * 6; // Plus grandes masses pour le niveau 10
+          }
+          for (let y = 0; y < MAP_H; y++) {
+            for (let x = 0; x < MAP_W; x++) {
+              let dist = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
+              if (dist < radius) {
+                if (map[y][x].type === TILES.WATER)
+                  map[y][x].type = TILES.GRASS;
+              }
+            }
+          }
+        }
+
+        // 3. Ajouter détails (Sable, Forêt, Montagne)
+        for (let y = 1; y < MAP_H - 1; y++) {
+          for (let x = 1; x < MAP_W - 1; x++) {
+            let t = map[y][x];
+            if (t.type === TILES.GRASS) {
+              // Plages
+              let hasWater = false;
+              for (let dy = -1; dy <= 1; dy++)
+                for (let dx = -1; dx <= 1; dx++)
+                  if (map[y + dy][x + dx].type === TILES.WATER) hasWater = true;
+
+              if (hasWater) {
+                // 20% de chance d'avoir des cocotiers sur la plage
+                if (Math.random() < 0.2) {
+                  t.type = TILES.COCONUT_SAND;
+                } else {
+                  t.type = TILES.SAND;
+                }
+              } else if (Math.random() < 0.3) {
+                t.type = TILES.FOREST;
+              } else if (Math.random() < 0.05) {
+                t.type = TILES.MOUNTAIN;
+              }
+
+              // Villages (seulement sur herbe/foret)
+              if (
+                t.type !== TILES.MOUNTAIN &&
+                t.type !== TILES.SAND &&
+                t.type !== TILES.COCONUT_SAND &&
+                Math.random() < 0.03
+              ) {
+                // 30% de chance d'être hostile
+                let isHostile = Math.random() < 0.3;
+                let vName = "Village";
+                if (availableNames.length > 0) {
+                  vName = availableNames.pop();
+                }
+                villages.push({
+                  x,
+                  y,
+                  visited: false,
+                  hostile: isHostile,
+                  name: vName,
+                });
+              }
+            }
+
+            if (t.type !== TILES.WATER) {
+              totalLandTiles++;
+              if (t.type === TILES.SAND || t.type === TILES.COCONUT_SAND) {
+                totalBeachTiles++;
+              }
+            }
+          }
+        }
+
+        // Placer le joueur en mer (Est, > 5 cases des terres)
+        let foundSpot = false;
+        for (let i = 0; i < 500; i++) {
+          // Zone de spawn : Bord droit (20% de la largeur)
+          let spawnZone = Math.floor(MAP_W * 0.2);
+          let tx = MAP_W - 1 - Math.floor(Math.random() * spawnZone);
+          let ty = Math.floor(Math.random() * MAP_H);
+
+          if (
+            tx >= 0 &&
+            tx < MAP_W &&
+            ty >= 0 &&
+            ty < MAP_H &&
+            map[ty][tx].type === TILES.WATER
+          ) {
+            let tooClose = false;
+            // Vérification rayon 5
+            for (let dy = -5; dy <= 5; dy++) {
+              for (let dx = -5; dx <= 5; dx++) {
+                let cx = tx + dx;
+                let cy = ty + dy;
+                if (cx >= 0 && cx < MAP_W && cy >= 0 && cy < MAP_H) {
+                  if (map[cy][cx].type !== TILES.WATER) {
+                    tooClose = true;
+                    break;
+                  }
+                }
+              }
+              if (tooClose) break;
+            }
+
+            if (!tooClose) {
+              player.x = tx;
+              player.y = ty;
+              foundSpot = true;
+              break;
+            }
+          }
+        }
+
+        // Fallback de sécurité
+        if (!foundSpot) {
+          player.x = MAP_W - 2;
+          player.y = Math.floor(MAP_H / 2);
+        }
+        player.type = "ship";
+
+        updateFog();
+      }
+
+      function updateFog() {
+        // Rayon de vision
+        let radius = player.type === "ship" ? 5 : 3;
+        for (let y = 0; y < MAP_H; y++) {
+          for (let x = 0; x < MAP_W; x++) {
+            map[y][x].visible = false; // Reset visibilité actuelle
+            let dist = Math.sqrt((x - player.x) ** 2 + (y - player.y) ** 2);
+            if (dist < radius) {
+              if (!map[y][x].seen && map[y][x].type !== TILES.WATER) {
+                exploredLandTiles++;
+                if (
+                  map[y][x].type === TILES.SAND ||
+                  map[y][x].type === TILES.COCONUT_SAND
+                ) {
+                  exploredBeachTiles++;
+                }
+              }
+              map[y][x].seen = true;
+              map[y][x].visible = true;
+            }
+          }
+        }
+      }
+
+      function log(msg) {
+        const el = document.getElementById("log");
+        el.innerHTML = msg;
+        el.className = ""; // Reset classes
+        el.style.animation = "none";
+        el.offsetHeight; /* trigger reflow */
+        el.style.animation = "pop 0.2s";
+      }
+
+      // --- SYSTÈME D'ANIMATION ---
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      async function animateBump(attacker, target) {
+        const frames = 6;
+        const dx = (target.x - attacker.x) * TILE_SIZE;
+        const dy = (target.y - attacker.y) * TILE_SIZE;
+
+        for (let i = 0; i <= frames; i++) {
+          const t =
+            i < frames / 2 ? i / (frames / 2) : (frames - i) / (frames / 2);
+          attacker.offsetX = dx * 0.5 * t;
+          attacker.offsetY = dy * 0.5 * t;
+          draw();
+          await sleep(20);
+        }
+        attacker.offsetX = 0;
+        attacker.offsetY = 0;
+        draw();
+      }
+
+      async function animateDamage(victim) {
+        victim.isTakingDamage = true;
+        for (let i = 0; i < 6; i++) {
+          draw();
+          await sleep(40);
+        }
+        victim.isTakingDamage = false;
+        draw();
+      }
+
+      async function animateDeath(victim) {
+        victim.isTakingDamage = true; // Effet visuel
+        for (let i = 10; i >= 0; i--) {
+          victim.opacity = i / 10;
+          draw();
+          await sleep(30);
+        }
+        victim.isTakingDamage = false;
+        victim.opacity = 1; // Reset pour futur usage (pool)
+      }
+
+      async function move(dx, dy) {
+        initAudio();
+        if (!gameActive || levelTransitioning || isAnimating) return;
+
+        let nx = player.x + dx;
+        let ny = player.y + dy;
+
+        if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) return;
+
+        let targetTile = map[ny][nx].type;
+
+        // Logique de déplacement et transformation
+        if (player.type === "ship") {
+          if (targetTile === TILES.WATER) {
+            player.x = nx;
+            player.y = ny;
+            if (firstShipMove) {
+              playSound("sail");
+              firstShipMove = false;
+            }
+          } else {
+            // Débarquement
+            player.type = "explorer";
+            player.x = nx;
+            player.y = ny;
+            playSound("landing");
+            log("Terre en vue ! Débarquement des troupes.");
+            stopAutoMove = true;
+          }
+        } else {
+          // Explorateur
+          const nativeOnTarget = natives.find(
+            (n) => n.active && n.x === nx && n.y === ny,
+          );
+
+          if (nativeOnTarget) {
+            // Combat initié par le joueur
+            isAnimating = true;
+            await animateBump(player, nativeOnTarget);
+
+            const playerWinChance = nativeOnTarget.weakened ? 0.7 : 0.5;
+            if (Math.random() < playerWinChance) {
+              playSound("europe_attack");
+              await animateDamage(nativeOnTarget);
+              await animateDeath(nativeOnTarget);
+              nativeOnTarget.active = false;
+              player.supplies += 5;
+              log("Victoire ! Vous avez tué l'indigène. (+5 Vivres)");
+            } else {
+              playSound("indian_attack");
+              await animateDamage(player);
+              player.hp -= 1;
+              nativeOnTarget.weakened = true;
+              log("L'indigène riposte et vous blesse !");
+            }
+            player.supplies -= 1; // Coût de l'action
+            isAnimating = false;
+          } else if (targetTile === TILES.WATER) {
+            // Embarquement
+            player.type = "ship";
+            player.x = nx;
+            player.y = ny;
+            playSound("sail");
+            log("Retour au navire.");
+            stopAutoMove = true;
+          } else if (targetTile !== TILES.MOUNTAIN) {
+            player.x = nx;
+            player.y = ny;
+            player.supplies -= 1;
+          } else {
+            log("Montagne infranchissable !");
+            return; // Bloqué
+          }
+        }
+
+        // Interaction Village
+        // On ne déclenche le village que si le joueur a effectivement bougé sur la case
+        if (player.x === nx && player.y === ny) {
+          let vIndex = villages.findIndex((v) => v.x === nx && v.y === ny);
+          if (vIndex !== -1) {
+            let v = villages[vIndex];
+            if (!v.visited) {
+              v.visited = true;
+
+              if (v.hostile) {
+                playSound("native_hostile");
+
+                if (player.supplies > 20) {
+                  player.supplies -= 20;
+                  log("PIÈGE ! Indigènes hostiles ! (-20 Vivres)");
+                } else {
+                  isVulnerableTrap = true;
+                  log(
+                    "PIÈGE ! Les indigènes vous voient affaibli et attaquent !",
+                  );
+                }
+
+                // Spawn de 2 Indigènes
+                const validSpawnLocations = [];
+                const offsets = [
+                  [0, 1],
+                  [0, -1],
+                  [1, 0],
+                  [-1, 0],
+                  [1, 1],
+                  [1, -1],
+                  [-1, 1],
+                  [-1, -1],
+                ];
+                offsets.sort(() => Math.random() - 0.5);
+
+                for (const o of offsets) {
+                  let tx = nx + o[0];
+                  let ty = ny + o[1];
+                  if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) {
+                    let t = map[ty][tx].type;
+                    const isOccupied = natives.some(
+                      (n) => n.x === tx && n.y === ty && n.active,
+                    );
+                    if (
+                      t !== TILES.WATER &&
+                      t !== TILES.MOUNTAIN &&
+                      !isOccupied
+                    ) {
+                      validSpawnLocations.push({ x: tx, y: ty });
+                    }
+                  }
+                }
+
+                const spawnCount = Math.min(validSpawnLocations.length, 2);
+                for (let i = 0; i < spawnCount; i++) {
+                  const loc = validSpawnLocations[i];
+                  natives.push({
+                    x: loc.x,
+                    y: loc.y,
+                    offsetX: 0,
+                    offsetY: 0,
+                    opacity: 1,
+                    active: true,
+                    justSpawned: true,
+                    weakened: false,
+                    isTrapUnit: true,
+                  });
+                }
+              } else {
+                // Bonus de soin (Rare et seulement si blessé)
+                if (player.hp < player.maxHp && Math.random() < 0.15) {
+                  player.hp++;
+                  playSound("indian_food");
+                  log(
+                    "Village allié : Les villageois ont soigné vos hommes ! (+1 Vie)",
+                  );
+                } else {
+                  let rand = Math.random();
+                  if (rand < 0.6) {
+                    let gain = 50 + Math.floor(Math.random() * 100);
+                    player.gold += gain;
+                    playSound("gold");
+                    log(`Village allié : Cadeau de ${gain} Or !`);
+                  } else {
+                    player.supplies += 30;
+                    playSound("indian_food");
+                    log("Village allié : Festin ! (+30 Vivres)");
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Tour des Indigènes
+        await moveNatives();
+
+        // Vérifications Fin de jeu / Niveau
+        if (player.supplies <= 0) {
+          endGame(false, "Mort de faim.");
+          return;
+        }
+
+        if (player.hp <= 0) {
+          endGame(false, "Tué au combat.");
+          return;
+        }
+
+        updateFog();
+        updateUI();
+        checkLevelProgress();
+        draw();
+      }
+
+      async function moveNatives() {
+        isAnimating = true;
+        for (const n of natives) {
+          if (!n.active) continue;
+
+          if (n.justSpawned) {
+            n.justSpawned = false;
+            continue;
+          }
+
+          // IA : Poursuite uniquement si proche (< 5 cases) et si le joueur est à terre
+          let dist = Math.sqrt((player.x - n.x) ** 2 + (player.y - n.y) ** 2);
+          if (dist > 5 || player.type !== "explorer") continue;
+
+          // IA simple : aller vers le joueur
+          let dx = 0,
+            dy = 0;
+          if (player.x > n.x) dx = 1;
+          else if (player.x < n.x) dx = -1;
+
+          if (player.y > n.y) dy = 1;
+          else if (player.y < n.y) dy = -1;
+
+          let nx = n.x + dx;
+          let ny = n.y + dy;
+
+          // Si la case cible est le joueur, on attaque au lieu de bouger
+          if (nx === player.x && ny === player.y) {
+            await animateBump(n, player);
+            playSound("indian_attack");
+
+            const playerWinChance = n.weakened ? 0.7 : 0.5; // 70% vs affaibli, 50% sinon
+
+            if (Math.random() < playerWinChance) {
+              // Le joueur gagne
+              playSound("europe_attack");
+              await animateDamage(n);
+              await animateDeath(n);
+              n.active = false; // L'indigène est tué
+              player.supplies += 5;
+              log("Victoire ! Vous avez tué l'indigène. (+5 Vivres)");
+
+              // Si c'était un piège, vérifier si c'est la fin du piège
+              if (isVulnerableTrap) {
+                const remainingTrapUnits = natives.some(
+                  (nat) => nat.active && nat.isTrapUnit,
+                );
+                if (!remainingTrapUnits) {
+                  isVulnerableTrap = false; // Piège désamorcé
+                }
+              }
+            } else {
+              // L'indigène gagne
+              await animateDamage(player);
+              if (!debugGodMode) player.hp -= 1;
+              n.weakened = true; // L'indigène est affaibli pour le prochain combat
+
+              if (isVulnerableTrap && n.isTrapUnit) {
+                player.supplies -= 20;
+                log("Défaite ! L'indigène vous blesse et pille vos vivres !");
+                isVulnerableTrap = false; // La pénalité a été appliquée
+              } else {
+                log("Défaite ! L'indigène vous blesse.");
+              }
+
+              if (player.hp <= 0) {
+                // Le joueur meurt
+                endGame(false, "Tué par un guerrier indigène.");
+              }
+            }
+          } else {
+            // Sinon, on essaie de bouger
+            // Vérif collision terrain (pas d'eau, pas de montagne) et autres indigènes
+            if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+              const targetIsOccupied = natives.some(
+                (other_n) =>
+                  other_n.active && other_n.x === nx && other_n.y === ny,
+              );
+              let t = map[ny][nx].type;
+              if (
+                t !== TILES.WATER &&
+                t !== TILES.MOUNTAIN &&
+                !targetIsOccupied
+              ) {
+                n.x = nx;
+                n.y = ny;
+              }
+            }
+          }
+        }
+        isAnimating = false;
+      }
+
+      // --- SYSTÈME DE CARTES SOUVENIRS ---
+      function captureMap() {
+        const mCanvas = document.createElement("canvas");
+        mCanvas.width = MAP_W * TILE_SIZE;
+        mCanvas.height = MAP_H * TILE_SIZE;
+        const mCtx = mCanvas.getContext("2d");
+
+        // Fond Parchemin
+        mCtx.fillStyle = "#e6d6a9";
+        mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+
+        const getJaggedDepth = (coord, seed) => {
+          let d = 2;
+          d += Math.sin(coord / 15 + seed) * 6;
+          d += Math.sin(coord / 5 + seed * 3) * 3;
+          d += Math.sin(coord + seed * 13) * 1.5;
+          return Math.max(0, d + 3);
+        };
+
+        const getTileColor = (type) => {
+          if (type === TILES.WATER) return "#a3c6d4";
+          if (type === TILES.SAND || type === TILES.COCONUT_SAND)
+            return "#e8ddcb";
+          if (type === TILES.GRASS) return "#8f9779";
+          if (type === TILES.FOREST) return "#5f6b50";
+          if (type === TILES.MOUNTAIN) return "#8b7355";
+          if (type === TILES.VILLAGE || type === TILES.RUIN) return "#800000";
+          return "#e6d6a9";
+        };
+
+        // Dessiner la carte explorée
+        for (let y = 0; y < MAP_H; y++) {
+          for (let x = 0; x < MAP_W; x++) {
+            let tile = map[y][x];
+            if (tile.seen) {
+              let drawX = x * TILE_SIZE;
+              let drawY = y * TILE_SIZE;
+
+              // Terrain (Couleur unie)
+              mCtx.fillStyle = getTileColor(tile.type);
+              mCtx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+
+              // --- EFFET DE CÔTE (Rivages irréguliers) ---
+              const neighbors = [
+                { dx: -1, dy: 0, side: "left" },
+                { dx: 1, dy: 0, side: "right" },
+                { dx: 0, dy: -1, side: "top" },
+                { dx: 0, dy: 1, side: "bottom" },
+              ];
+
+              neighbors.forEach((n) => {
+                let nx = x + n.dx;
+                let ny = y + n.dy;
+                let nType = -1;
+                if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+                  nType = map[ny][nx].type;
+                }
+
+                let erode = false;
+                if (nType === TILES.WATER && tile.type !== TILES.WATER)
+                  erode = true;
+                else if (
+                  (nType === TILES.GRASS ||
+                    nType === TILES.FOREST ||
+                    nType === TILES.MOUNTAIN ||
+                    nType === TILES.VILLAGE ||
+                    nType === TILES.RUIN) &&
+                  (tile.type === TILES.SAND || tile.type === TILES.COCONUT_SAND)
+                )
+                  erode = true;
+
+                if (erode) {
+                  let drawType = nType;
+                  if (
+                    drawType === TILES.FOREST ||
+                    drawType === TILES.MOUNTAIN ||
+                    drawType === TILES.VILLAGE ||
+                    drawType === TILES.RUIN
+                  ) {
+                    drawType = TILES.GRASS;
+                  }
+                  if (nType === TILES.COCONUT_SAND) drawType = TILES.SAND;
+
+                  mCtx.save();
+                  mCtx.beginPath();
+
+                  if (n.side === "left") {
+                    mCtx.moveTo(drawX, drawY);
+                    for (let i = 0; i <= 32; i++) {
+                      let depth = getJaggedDepth(y * 32 + i, x * 13);
+                      mCtx.lineTo(drawX + depth, drawY + i);
+                    }
+                    mCtx.lineTo(drawX, drawY + 32);
+                  } else if (n.side === "right") {
+                    mCtx.moveTo(drawX + 32, drawY);
+                    for (let i = 0; i <= 32; i++) {
+                      let depth = getJaggedDepth(y * 32 + i, (x + 1) * 13);
+                      mCtx.lineTo(drawX + 32 - depth, drawY + i);
+                    }
+                    mCtx.lineTo(drawX + 32, drawY + 32);
+                  } else if (n.side === "top") {
+                    mCtx.moveTo(drawX, drawY);
+                    for (let i = 0; i <= 32; i++) {
+                      let depth = getJaggedDepth(x * 32 + i, y * 13);
+                      mCtx.lineTo(drawX + i, drawY + depth);
+                    }
+                    mCtx.lineTo(drawX + 32, drawY);
+                  } else if (n.side === "bottom") {
+                    mCtx.moveTo(drawX, drawY + 32);
+                    for (let i = 0; i <= 32; i++) {
+                      let depth = getJaggedDepth(x * 32 + i, (y + 1) * 13);
+                      mCtx.lineTo(drawX + i, drawY + 32 - depth);
+                    }
+                    mCtx.lineTo(drawX + 32, drawY + 32);
+                  }
+
+                  mCtx.closePath();
+                  mCtx.clip();
+                  mCtx.fillStyle = getTileColor(drawType);
+                  mCtx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+                  mCtx.restore();
+                }
+              });
+
+              // Villages / Ruines
+              let v = villages.find((v) => v.x === x && v.y === y);
+              if (v) {
+                mCtx.fillStyle = v.hostile ? "#800000" : "#006400";
+                mCtx.fillRect(drawX + 8, drawY + 8, 16, 16);
+
+                // Nom du village
+                mCtx.fillStyle = "#3e2723";
+                mCtx.font = "bold 10px 'Courier New'";
+                mCtx.textAlign = "center";
+                mCtx.fillText(v.name || "Village", drawX + 16, drawY - 10);
+
+                // Statut
+                mCtx.font = "italic 8px 'Courier New'";
+                mCtx.fillText(
+                  v.hostile ? "Hostile" : "Amical",
+                  drawX + 16,
+                  drawY - 2,
+                );
+              }
+            }
+          }
+        }
+
+        // Ajouter un titre et la date
+        mCtx.font = "bold 30px 'Courier New'";
+        mCtx.fillStyle = "#5c4033"; // Marron foncé
+        mCtx.fillText(`Terra Incognita - Niveau ${player.level}`, 20, 40);
+        mCtx.font = "20px 'Courier New'";
+        mCtx.fillText(new Date().toLocaleDateString(), 20, 70);
+
+        exploredMaps.push({
+          level: player.level,
+          data: mCanvas.toDataURL("image/png"),
+        });
+      }
+
+      function checkLevelProgress() {
+        if (levelTransitioning) return;
+
+        let completed = false;
+        if (player.level < 10) {
+          // Niveaux 1-9 : 100% des plages
+          if (totalBeachTiles > 0 && exploredBeachTiles >= totalBeachTiles)
+            completed = true;
+        } else {
+          // Niveau 10 : 100% des terres (donc plages + intérieur)
+          if (totalLandTiles > 0 && exploredLandTiles >= totalLandTiles)
+            completed = true;
+        }
+
+        if (completed) {
+          if (player.level < MAX_LEVELS) {
+            levelTransitioning = true;
+            log("Carte explorée ! Niveau suivant...");
+            setTimeout(nextLevel, 1000);
+          } else {
+            endGame(true, "Expédition terminée avec succès !");
+          }
+        }
+      }
+
+      function nextLevel() {
+        captureMap(); // Sauvegarde la carte du niveau actuel avant de changer
+        levelTransitioning = false;
+        isVulnerableTrap = false;
+        player.level++;
+        if (player.hp < player.maxHp) {
+          player.hp++; // Régénération de 1 PV
+        }
+        playSound("level_up");
+        generateMap();
+        draw();
+        const config = getLevelConfig(player.level);
+        let obj = player.level < 10 ? "100% Plages" : "100% Carte";
+        log(`Niveau ${player.level} - Objectif: ${obj}.`);
+        updateUI();
+      }
+
+      function updateUI() {
+        document.getElementById("gold").innerText = player.gold;
+
+        const supEl = document.getElementById("supplies");
+        supEl.innerText = player.supplies;
+        supEl.className = ""; // Reset
+        if (player.supplies <= 20) supEl.className = "hud-danger";
+        else if (player.supplies <= 40) supEl.className = "hud-warning";
+
+        // Mise à jour du grade
+        let rIndex = player.level - 1;
+        if (rIndex >= RANKS.length - 1) rIndex = RANKS.length - 2;
+        currentRankIndex = rIndex;
+        document.getElementById("rank-img").src = rankImages[rIndex];
+        document.getElementById("rank-text").innerText = RANKS[rIndex];
+
+        // Gestion des alertes persistantes
+        const alertEl = document.getElementById("alerts");
+        if (player.supplies <= 20) {
+          alertEl.innerText = "DANGER : Famine imminente !";
+          alertEl.className = "blink-danger";
+        } else if (player.supplies <= 40) {
+          alertEl.innerText = "ATTENTION : Vivres faibles !";
+          alertEl.className = "blink-warning";
+        } else {
+          alertEl.innerText = "";
+          alertEl.className = "";
+        }
+
+        document.getElementById("level").innerText = player.level;
+
+        let pct, label, mapIconIndex;
+        if (player.level < 10) {
+          pct = Math.floor(
+            (exploredBeachTiles / Math.max(1, totalBeachTiles)) * 100,
+          );
+          label = "Cartographie";
+        } else {
+          pct = Math.floor(
+            (exploredLandTiles / Math.max(1, totalLandTiles)) * 100,
+          );
+          label = "TOTAL";
+        }
+
+        if (pct <= 10) mapIconIndex = 0;
+        else if (pct <= 25) mapIconIndex = 1;
+        else if (pct <= 49) mapIconIndex = 2;
+        else if (pct <= 89) mapIconIndex = 3;
+        else mapIconIndex = 4;
+
+        document.getElementById("exp-display").innerHTML =
+          `${label}: <span id="exploration">${pct}</span>%`;
+        if (mapIcons.length > 0) {
+          document.getElementById("map-img").src = mapIcons[mapIconIndex];
+        }
+      }
+
+      function getTileType(x, y) {
+        if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) return TILES.WATER;
+        return map[y][x].type;
+      }
+
+      function drawHealthBar(p, drawX, drawY) {
+        if (p.type !== "explorer" || p.hp <= 0) return;
+
+        const barWidth = 6;
+        const barHeight = 4;
+        const gap = 2;
+        const totalWidth = p.maxHp * barWidth + (p.maxHp - 1) * gap;
+        const startX = drawX + (TILE_SIZE - totalWidth) / 2;
+        const startY = drawY + TILE_SIZE - barHeight - 2; // 2px from bottom
+
+        let color;
+        if (p.hp > 2) {
+          color = "#00e642"; // Vert
+        } else if (p.hp === 2) {
+          color = "#ffdd00"; // Jaune
+        } else {
+          color = "#ff0000"; // Rouge
+        }
+
+        // Dessine le fond de la barre (les points de vie manquants)
+        ctx.fillStyle = "#333";
+        ctx.fillRect(startX, startY, totalWidth, barHeight);
+
+        // Dessine les points de vie actuels
+        ctx.fillStyle = color;
+        for (let i = 0; i < p.hp; i++) {
+          ctx.fillRect(
+            startX + i * (barWidth + gap),
+            startY,
+            barWidth,
+            barHeight,
+          );
+        }
+      }
+
+      // --- FONCTION DEBUG ---
+      function handleDebug(select) {
+        const val = select.value;
+        select.value = "";
+        select.blur(); // Enlever le focus pour rendre les contrôles au jeu
+        if (!val) return;
+
+        if (val.startsWith("lvl_")) {
+          const lvl = parseInt(val.split("_")[1]);
+          player.level = lvl;
+          generateMap();
+          draw();
+          updateUI();
+          log("Debug: Warp Niveau " + lvl);
+        } else if (val.startsWith("supplies_")) {
+          player.supplies = parseInt(val.split("_")[1]);
+          updateUI();
+        } else if (val === "hp_full") {
+          player.hp = player.maxHp;
+          draw();
+        } else if (val === "hp_1") {
+          player.hp = 1;
+          draw();
+        } else if (val.startsWith("maxhp_")) {
+          player.maxHp = parseInt(val.split("_")[1]);
+          player.hp = player.maxHp;
+          draw();
+        } else if (val === "die") {
+          endGame(false, "Mort par commande Debug.");
+        } else if (val === "win") {
+          endGame(true, "Victoire par commande Debug.");
+        } else if (val === "toggle_map") {
+          debugRevealMap = !debugRevealMap;
+          draw();
+          drawMinimap();
+          log("Debug: Carte " + (debugRevealMap ? "Révélée" : "Cachée"));
+        } else if (val === "toggle_god") {
+          debugGodMode = !debugGodMode;
+          log("Debug: Invincibilité " + (debugGodMode ? "ON" : "OFF"));
+        }
+      }
+
+      function drawMinimap() {
+        const scale = 3; // 3 pixels par tuile
+        // Ajuster la taille du canvas si nécessaire
+        if (
+          minimapCanvas.width !== MAP_W * scale ||
+          minimapCanvas.height !== MAP_H * scale
+        ) {
+          minimapCanvas.width = MAP_W * scale;
+          minimapCanvas.height = MAP_H * scale;
+        }
+
+        minimapCtx.fillStyle = "#5c4033"; // Couleur de fond (zones inexplorées)
+        minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+
+        for (let y = 0; y < MAP_H; y++) {
+          for (let x = 0; x < MAP_W; x++) {
+            const tile = map[y][x];
+            if (tile.seen || debugRevealMap) {
+              let color = "#e6d6a9"; // Parchemin par défaut
+              if (tile.type === TILES.WATER) color = "#a3c6d4";
+              else if (
+                tile.type === TILES.SAND ||
+                tile.type === TILES.COCONUT_SAND
+              )
+                color = "#e8ddcb";
+              else if (tile.type === TILES.GRASS) color = "#8f9779";
+              else if (tile.type === TILES.FOREST) color = "#5f6b50";
+              else if (tile.type === TILES.MOUNTAIN) color = "#8b7355";
+
+              let v = villages.find((v) => v.x === x && v.y === y);
+              if (v) {
+                color = v.hostile ? "#800000" : "#006400";
+              }
+
+              minimapCtx.fillStyle = color;
+              minimapCtx.fillRect(x * scale, y * scale, scale, scale);
+            }
+          }
+        }
+
+        // Joueur
+        minimapCtx.fillStyle = "red";
+        minimapCtx.fillRect(
+          player.x * scale - 1,
+          player.y * scale - 1,
+          scale + 2,
+          scale + 2,
+        );
+      }
+
+      function draw() {
+        // Fond noir
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Caméra centrée sur le joueur
+        let startX = player.x - Math.floor(VIEW_WIDTH / 2);
+        let startY = player.y - Math.floor(VIEW_HEIGHT / 2);
+
+        for (let y = 0; y < VIEW_HEIGHT; y++) {
+          for (let x = 0; x < VIEW_WIDTH; x++) {
+            let mapX = startX + x;
+            let mapY = startY + y;
+
+            let drawX = x * TILE_SIZE;
+            let drawY = y * TILE_SIZE;
+
+            if (mapX >= 0 && mapX < MAP_W && mapY >= 0 && mapY < MAP_H) {
+              let tile = map[mapY][mapX];
+
+              if (tile.seen || debugRevealMap) {
+                // Dessin du terrain via la SpriteSheet
+                drawSpriteFromSheet(ctx, tile.type, drawX, drawY);
+
+                // --- EFFET DE CÔTE (Rivages irréguliers) ---
+                const neighbors = [
+                  { dx: -1, dy: 0, side: "left" },
+                  { dx: 1, dy: 0, side: "right" },
+                  { dx: 0, dy: -1, side: "top" },
+                  { dx: 0, dy: 1, side: "bottom" },
+                ];
+
+                neighbors.forEach((n) => {
+                  let nx = mapX + n.dx;
+                  let ny = mapY + n.dy;
+                  let nType = -1;
+                  if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+                    nType = map[ny][nx].type;
+                  }
+
+                  // Logique d'érosion : L'eau érode tout, l'herbe érode le sable (demande utilisateur)
+                  let erode = false;
+                  if (nType === TILES.WATER && tile.type !== TILES.WATER)
+                    erode = true;
+                  else if (
+                    (nType === TILES.GRASS ||
+                      nType === TILES.FOREST ||
+                      nType === TILES.MOUNTAIN ||
+                      nType === TILES.VILLAGE ||
+                      nType === TILES.RUIN) &&
+                    (tile.type === TILES.SAND ||
+                      tile.type === TILES.COCONUT_SAND)
+                  )
+                    erode = true;
+
+                  if (erode) {
+                    let drawType = nType;
+                    // Si c'est de la végétation qui érode le sable, on dessine de l'herbe pour la transition
+                    if (
+                      drawType === TILES.FOREST ||
+                      drawType === TILES.MOUNTAIN ||
+                      drawType === TILES.VILLAGE ||
+                      drawType === TILES.RUIN
+                    ) {
+                      drawType = TILES.GRASS;
+                    }
+                    if (nType === TILES.COCONUT_SAND) drawType = TILES.SAND; // Pas d'arbres sur les bords
+
+                    ctx.save();
+                    ctx.beginPath();
+
+                    // Fonction pour générer une côte accidentée (fractale)
+                    const getJaggedDepth = (coord, seed) => {
+                      let d = 2; // Base
+                      d += Math.sin(coord / 15 + seed) * 6; // Basse fréquence (forme générale)
+                      d += Math.sin(coord / 5 + seed * 3) * 3; // Moyenne fréquence (criques)
+                      d += Math.sin(coord + seed * 13) * 1.5; // Haute fréquence (détails déchiquetés)
+                      return Math.max(0, d + 3); // Toujours positif
+                    };
+
+                    if (n.side === "left") {
+                      ctx.moveTo(drawX, drawY);
+                      for (let i = 0; i <= 32; i++) {
+                        let depth = getJaggedDepth(mapY * 32 + i, mapX * 13);
+                        ctx.lineTo(drawX + depth, drawY + i);
+                      }
+                      ctx.lineTo(drawX, drawY + 32);
+                    } else if (n.side === "right") {
+                      ctx.moveTo(drawX + 32, drawY);
+                      for (let i = 0; i <= 32; i++) {
+                        let depth = getJaggedDepth(
+                          mapY * 32 + i,
+                          (mapX + 1) * 13,
+                        );
+                        ctx.lineTo(drawX + 32 - depth, drawY + i);
+                      }
+                      ctx.lineTo(drawX + 32, drawY + 32);
+                    } else if (n.side === "top") {
+                      ctx.moveTo(drawX, drawY);
+                      for (let i = 0; i <= 32; i++) {
+                        let depth = getJaggedDepth(mapX * 32 + i, mapY * 13);
+                        ctx.lineTo(drawX + i, drawY + depth);
+                      }
+                      ctx.lineTo(drawX + 32, drawY);
+                    } else if (n.side === "bottom") {
+                      ctx.moveTo(drawX, drawY + 32);
+                      for (let i = 0; i <= 32; i++) {
+                        let depth = getJaggedDepth(
+                          mapX * 32 + i,
+                          (mapY + 1) * 13,
+                        );
+                        ctx.lineTo(drawX + i, drawY + 32 - depth);
+                      }
+                      ctx.lineTo(drawX + 32, drawY + 32);
+                    }
+
+                    ctx.closePath();
+                    ctx.clip();
+                    drawSpriteFromSheet(ctx, drawType, drawX, drawY);
+                    ctx.restore();
+                  }
+
+                  // --- EFFET SPRAY (Brouillard/Noir) ---
+                  // 1. Spray Noir (Zone non découverte)
+                  // On ne dessine pas sur les bords de la map (si voisin hors map)
+                  if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+                    let nSeen = map[ny][nx].seen;
+                    if (!nSeen && !debugRevealMap) {
+                      // Si le voisin est inconnu, on "spray" du noir sur la tuile actuelle
+                      let variant = (mapX * 7 + mapY * 13) % 4;
+                      ctx.drawImage(
+                        spraySprites.black[n.side][variant],
+                        drawX,
+                        drawY,
+                      );
+                    }
+                  }
+
+                  // 2. Spray Brouillard (Zone connue mais pas visible)
+                  // Seulement si la tuile actuelle est visible (pour faire la transition)
+                  if (tile.visible && !debugRevealMap) {
+                    let nIsFog = false;
+                    if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H) {
+                      if (map[ny][nx].seen && !map[ny][nx].visible)
+                        nIsFog = true;
+                    }
+                    if (nIsFog) {
+                      let variant = (mapX * 11 + mapY * 3) % 4;
+                      ctx.drawImage(
+                        spraySprites.fog[n.side][variant],
+                        drawX,
+                        drawY,
+                      );
+                    }
+                  }
+                });
+
+                // Villages
+                let v = villages.find((v) => v.x === mapX && v.y === mapY);
+                if (v) {
+                  let vSprite = v.visited ? TILES.RUIN : TILES.VILLAGE;
+                  drawSpriteFromSheet(ctx, vSprite, drawX, drawY);
+                }
+
+                // Indigènes
+                let nat = natives.find(
+                  (n) => n.x === mapX && n.y === mapY && n.active,
+                );
+                if (nat) {
+                  ctx.save();
+                  ctx.globalAlpha = nat.opacity !== undefined ? nat.opacity : 1;
+                  drawSpriteFromSheet(
+                    ctx,
+                    2,
+                    drawX + (nat.offsetX || 0),
+                    drawY + (nat.offsetY || 0),
+                    true,
+                  );
+                  if (nat.isTakingDamage) {
+                    // Effet brouillard dégâts
+                    let variant = Math.floor(Math.random() * 4);
+                    ctx.drawImage(
+                      spraySprites.fog.center[variant],
+                      drawX,
+                      drawY,
+                    );
+                  }
+                  ctx.restore();
+                }
+
+                // Joueur
+                if (mapX === player.x && mapY === player.y) {
+                  let pSprite = player.type === "ship" ? 0 : 1;
+                  drawSpriteFromSheet(
+                    ctx,
+                    pSprite,
+                    drawX + player.offsetX,
+                    drawY + player.offsetY,
+                    true,
+                  );
+                  if (player.isTakingDamage) {
+                    // Effet brouillard dégâts sur joueur
+                    let variant = Math.floor(Math.random() * 4);
+                    ctx.drawImage(
+                      spraySprites.fog.center[variant],
+                      drawX,
+                      drawY,
+                    );
+                  }
+                  drawHealthBar(player, drawX, drawY);
+                }
+
+                // Brouillard de guerre (zone vue mais pas actuelle)
+                if (!tile.visible && !debugRevealMap) {
+                  ctx.fillStyle = "rgba(0,0,0,0.6)";
+                  ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+                }
+              }
+            }
+          }
+        }
+
+        drawMinimap();
+      }
+
+      // --- GESTION FIN DE JEU & LEADERBOARD ---
+
+      function downloadAllMaps() {
+        if (exploredMaps.length === 0) return;
+
+        // Vérification que la librairie est bien chargée
+        if (typeof JSZip === "undefined") {
+          alert(
+            "Erreur : La librairie de compression n'est pas chargée. Vérifiez votre connexion internet.",
+          );
+          return;
+        }
+
+        const zip = new JSZip();
+
+        // Nom du dossier avec Pseudo, Date et Heure
+        let playerName =
+          document.getElementById("player-name").value.trim() || "Anonyme";
+        playerName = playerName.replace(/[^a-z0-9]/gi, "_"); // Nettoyage caractères spéciaux
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("fr-FR").replace(/\//g, "-");
+        const h = now.getHours().toString().padStart(2, "0");
+        const m = now.getMinutes().toString().padStart(2, "0");
+        const s = now.getSeconds().toString().padStart(2, "0");
+        const timeStr = `${h}h${m}m${s}`;
+        const folderName = `Terra_Incognita_Cartes_${playerName}_${dateStr}_${timeStr}`;
+
+        const folder = zip.folder(folderName);
+
+        exploredMaps.forEach((m) => {
+          const data = m.data.split(",")[1]; // On retire l'en-tête data:image/png;base64,
+          folder.file(`Terra_Incognita_Carte_${m.level}.png`, data, {
+            base64: true,
+          });
+        });
+
+        zip.generateAsync({ type: "blob" }).then(function (content) {
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(content);
+          link.download = `Terra_Incognita_${timeStr}.zip`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
+      }
+
+      function scrollToRank(rank) {
+        const el = document.getElementById(`rank-${rank}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          const originalBg = el.style.backgroundColor;
+          el.style.backgroundColor = "rgba(255, 215, 0, 0.3)";
+          setTimeout(() => {
+            el.style.backgroundColor = originalBg;
+          }, 1000);
+        }
+      }
+
+      function endGame(win, reason) {
+        if (!gameActive) return; // Empêche les appels multiples
+        captureMap(); // Sauvegarde la dernière carte
+        if (!win) playSound("lose");
+        gameActive = false;
+        const overlay = document.getElementById("overlay-screen");
+        const title = document.getElementById("overlay-title");
+        const body = document.getElementById("overlay-body");
+        const inputArea = document.getElementById("input-area");
+
+        overlay.style.display = "flex";
+        title.innerText = win ? "VICTOIRE !" : "GAME OVER";
+        title.style.color = win ? "#0f0" : "#f00";
+
+        let finalRankIdx = currentRankIndex;
+        if (win) finalRankIdx = 10; // Royal Marines Captain
+        currentRankIndex = finalRankIdx; // Pour le leaderboard
+
+        const canDownload = player.level >= 8; // Captain = Niveau 8
+        let finalScore = player.gold;
+
+        // Calcul du classement
+        let scores = JSON.parse(localStorage.getItem("terra_scores") || "[]");
+        let rank = 1;
+        scores.forEach((s) => {
+          if (s.score > finalScore) rank++;
+          else if (s.score === finalScore && s.supplies >= player.supplies)
+            rank++;
+        });
+        let isTop = rank <= 100;
+
+        body.innerHTML = `<p>${reason}</p>
+                          <div style="display:flex; align-items:center; justify-content:center; margin:10px 0;">
+                            <img src="${rankImages[finalRankIdx]}" style="width:32px; height:32px; margin-right:10px; image-rendering:pixelated;">
+                            <span style="font-size:18px; color:#aaf;">${RANKS[finalRankIdx]}</span>
+                          </div>
+                          <p style="display:flex; align-items:center; justify-content:center; margin-top:-5px; margin-bottom:10px; color:#888;">
+                            Position: <span style="color:${isTop ? "#0f0" : "#888"}; font-weight:bold; margin-left:5px;">${rank > 100 ? ">100" : rank + (rank === 1 ? "er" : "ème")}</span>
+                          </p>
+                          <p style="display:flex; align-items:center; justify-content:center;">Score Final (Or): ${finalScore}
+                            <img src="${goldIcon}" style="width:24px; height:24px; margin-left:5px; image-rendering:pixelated;">
+                          </p>
+                          <p style="display:flex; align-items:center; justify-content:center;">Vivres restants: ${player.supplies}
+                            <img src="${suppliesIcon}" style="width:24px; height:24px; margin-left:5px; image-rendering:pixelated;">
+                          </p>
+                          
+                          <p style="margin-top:15px; font-size:14px; color:#ffcc00;">CARTES DE L'EXPÉDITION :</p>
+                          <div style="margin: 10px 0; cursor: ${canDownload ? "pointer" : "default"}; transition: transform 0.1s; ${canDownload ? "" : "filter: grayscale(100%); opacity: 0.6;"}" 
+                               onclick="${canDownload ? "downloadAllMaps()" : ""}" 
+                               ${canDownload ? "onmouseover=\"this.style.transform='scale(1.05)'\" onmouseout=\"this.style.transform='scale(1)'\"" : ""}>
+                            <img src="Claim maps.png" style="width: 180px; border: 2px solid #c2a672; border-radius: 8px;" title="${canDownload ? "Réclamer toutes les cartes" : "Grade insuffisant"}">
+                          </div>
+                          ${!canDownload ? '<p style="color: #ff4444; font-size: 12px; font-style: italic; margin-top: 5px;">(Les cartes de l\'expédition sont réservées aux grades de Captain et plus !)</p>' : ""}
+                          
+                          <div id="map-gallery">
+                            ${
+                              canDownload
+                                ? exploredMaps
+                                    .map(
+                                      (m, i) => `
+                                    <img src="${m.data}" class="map-thumb" style="width:60px; height:45px; object-fit:cover; margin: 2px; cursor: default;">
+                                `,
+                                    )
+                                    .join("")
+                                : ""
+                            }
+                          </div>
+                          `;
+
+        if (isTop) {
+          body.innerHTML +=
+            "<p style='color:#ff0'>NOUVEAU RECORD ! Entrez votre nom :</p>";
+          inputArea.style.display = "block";
+        } else {
+          inputArea.style.display = "none";
+          showLeaderboard(scores);
+        }
+      }
+
+      function submitScore() {
+        let name = document.getElementById("player-name").value || "Anonyme";
+        let scores = JSON.parse(localStorage.getItem("terra_scores") || "[]");
+        let newEntry = {
+          name: name,
+          score: player.gold,
+          supplies: player.supplies,
+          rankIndex: currentRankIndex,
+          date: new Date().toLocaleDateString("fr-FR", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "2-digit",
+          }),
+        };
+        scores.push(newEntry);
+
+        // Tri : Or décroissant, puis Vivres décroissant
+        scores.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return b.supplies - a.supplies;
+        });
+
+        let newRank = scores.indexOf(newEntry) + 1;
+        scores = scores.slice(0, 100); // Garder top 100
+        localStorage.setItem("terra_scores", JSON.stringify(scores));
+
+        document.getElementById("input-area").style.display = "none";
+        showLeaderboard(scores, newRank);
+      }
+
+      function showLeaderboard(scores, highlightRank) {
+        let html = "";
+        if (highlightRank && highlightRank <= 100) {
+          html += `<p style="text-align:center; cursor:pointer; color:#0f0; text-decoration:underline; margin-bottom:5px;" onclick="scrollToRank(${highlightRank})">Position: ${highlightRank}${highlightRank === 1 ? "er" : "ème"}</p>`;
+        }
+        html +=
+          "<h3>TOP 100 EXPLORATEURS</h3><div style='max-height:220px; overflow-y:auto; width:100%;'><ul style='list-style:none; padding:0; text-align:left; font-size:16px;'>";
+        for (let i = 0; i < Math.min(100, scores.length); i++) {
+          let d = scores[i].date || "--/--/--";
+          let rIcon =
+            scores[i].rankIndex !== undefined
+              ? rankImages[scores[i].rankIndex]
+              : rankImages[0];
+          html += `<li id="rank-${i + 1}" style='margin-bottom: 5px; display:flex; align-items:center; transition: background-color 0.5s;'><span style="width:30px; text-align:right; margin-right:5px;">${i + 1}.</span> <img src="${rIcon}" style="width:20px; height:20px; margin-right:5px; vertical-align:middle;"> ${scores[i].name} - ${scores[i].score} Or <span style='font-size:0.7em; opacity:0.7; margin-left:5px;'>(${d})</span></li>`;
+        }
+        html += "</ul></div>";
+        document.getElementById("overlay-body").innerHTML += html;
+      }
+
+      function restartGame() {
+        document.getElementById("overlay-screen").style.display = "none";
+        player = {
+          x: 10,
+          y: 10,
+          type: "ship",
+          supplies: 100,
+          gold: 0,
+          level: 1,
+          hp: 4,
+          maxHp: 4,
+          offsetX: 0,
+          offsetY: 0,
+          isTakingDamage: false,
+        };
+        exploredMaps = []; // On vide les souvenirs
+        gameActive = true;
+        levelTransitioning = false;
+        isVulnerableTrap = false;
+        document.getElementById("log").innerText =
+          "Bienvenue, Commandant. Trouvez une terre !";
+        document.getElementById("alerts").innerText = "";
+        generateMap();
+        updateUI();
+        draw();
+      }
+
+      // Contrôles
+      window.addEventListener("keydown", (e) => {
+        initAudio(); // Débloque l'audio à la première action
+
+        if (!e.repeat) stopAutoMove = false;
+        if (e.repeat && stopAutoMove) return;
+
+        // Directions cardinales (Flèches + ZQSD/WASD + Pavé Numérique)
+        if (
+          e.key === "ArrowUp" ||
+          e.key === "w" ||
+          e.key === "z" ||
+          e.key === "8"
+        )
+          move(0, -1);
+        if (e.key === "ArrowDown" || e.key === "s" || e.key === "2") move(0, 1);
+        if (
+          e.key === "ArrowLeft" ||
+          e.key === "a" ||
+          e.key === "q" ||
+          e.key === "4"
+        )
+          move(-1, 0);
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "6")
+          move(1, 0);
+
+        // Diagonales (Pavé Numérique)
+        if (e.key === "7" || e.key === "Home") move(-1, -1);
+        if (e.key === "9" || e.key === "PageUp") move(1, -1);
+        if (e.key === "1" || e.key === "End") move(-1, 1);
+        if (e.key === "3" || e.key === "PageDown") move(1, 1);
+
+        if (e.key === " " || e.key === "5") move(0, 0); // Attendre
+      });
+
+      // Contrôles Tactiles
+      document.getElementById("btn-up").addEventListener("touchstart", (e) => {
+        initAudio(); // Débloque l'audio à la première action
+        e.preventDefault();
+        move(0, -1);
+      });
+      document
+        .getElementById("btn-down")
+        .addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          initAudio(); // Débloque l'audio à la première action
+          move(0, 1);
+        });
+      document
+        .getElementById("btn-left")
+        .addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          initAudio(); // Débloque l'audio à la première action
+          move(-1, 0);
+        });
+      document
+        .getElementById("btn-right")
+        .addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          initAudio(); // Débloque l'audio à la première action
+          move(1, 0);
+        });
+      document
+        .getElementById("btn-wait")
+        .addEventListener("touchstart", (e) => {
+          e.preventDefault();
+          initAudio(); // Débloque l'audio à la première action
+          move(0, 0);
+        });
+      document.getElementById("btn-ul").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        initAudio(); // Débloque l'audio à la première action
+        move(-1, -1);
+      });
+      document.getElementById("btn-ur").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        initAudio(); // Débloque l'audio à la première action
+        move(1, -1);
+      });
+      document.getElementById("btn-dl").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        initAudio(); // Débloque l'audio à la première action
+        move(-1, 1);
+      });
+      document.getElementById("btn-dr").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        initAudio(); // Débloque l'audio à la première action
+        move(1, 1);
+      });
+
+      // Clic souris sur boutons (pour test PC)
+      document.getElementById("btn-up").addEventListener("mousedown", () => {
+        initAudio();
+        move(0, -1);
+      });
+      document.getElementById("btn-down").addEventListener("mousedown", () => {
+        initAudio();
+        move(0, 1);
+      });
+      document.getElementById("btn-left").addEventListener("mousedown", () => {
+        initAudio();
+        move(-1, 0);
+      });
+      document.getElementById("btn-right").addEventListener("mousedown", () => {
+        initAudio();
+        move(1, 0);
+      });
+      document.getElementById("btn-wait").addEventListener("mousedown", () => {
+        initAudio();
+        move(0, 0);
+      });
+      document.getElementById("btn-ul").addEventListener("mousedown", () => {
+        initAudio();
+        move(-1, -1);
+      });
+      document.getElementById("btn-ur").addEventListener("mousedown", () => {
+        initAudio();
+        move(1, -1);
+      });
+      document.getElementById("btn-dl").addEventListener("mousedown", () => {
+        initAudio();
+        move(-1, 1);
+      });
+      document.getElementById("btn-dr").addEventListener("mousedown", () => {
+        initAudio();
+        move(1, 1);
+      });
+
+      // Démarrage
+      initSpraySprites();
+      generateMap();
+      draw();
+    </script>
+  </body>
+</html>
